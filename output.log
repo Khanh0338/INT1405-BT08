@@ -1,0 +1,30 @@
+=== 1. Ghi theo write quorum ===
+[CLIENT] Write key='user1' val='Bob' (NW=3): [S3] ACK Ver 1 | [S2] ACK Ver 1 | [S4] ACK Ver 1
+[SYSTEM] Committed. Node ngoài write quorum còn thiếu: S1=- S2=v1 S3=v1 S4=v1 S5=-
+[CLIENT] Read key='user1' (NR=3) từ S1, S2, S5
+
+=== 2. Anti-entropy push-pull hội tụ ===
+[GOSSIP] S1 <-> S2: S1 cập nhật user1='Bob' (Ver 1)
+[GOSSIP] S5 <-> S3: S5 cập nhật user1='Bob' (Ver 1)
+[SYSTEM] S1=v1 S2=v1 S3=v1 S4=v1 S5=v1
+
+=== 3. Xoá bằng death certificate ===
+[CLIENT] Delete key='user1' -> Tombstone (NW=3): [S1] ACK Ver 2 | [S5] ACK Ver 2 | [S2] ACK Ver 2
+[SYSTEM] Trước gossip: S1=v2† S2=v2† S3=v1 S4=v1 S5=v2†
+[CLIENT] Read key='user1' (NR=3) từ S1, S2, S3
+[GOSSIP] S3 <-> S5: S3 cập nhật user1=TOMBSTONE (Ver 2)
+[GOSSIP] S4 <-> S5: S4 cập nhật user1=TOMBSTONE (Ver 2)
+[SYSTEM] All nodes converged via Tombstone gossip: S1=v2† S2=v2† S3=v2† S4=v2† S5=v2†
+[CLIENT] Read key='user1' (NR=3) từ S1, S4, S5
+
+=== 4. Chịu lỗi ===
+[CLIENT] Write key='user2' val='Lan' (NW=3): [S5] ACK Ver 1 | [S3] ACK Ver 1 | [S4] ACK Ver 1
+[CLIENT] Read key='user2' (NR=3) từ S3, S4, S5
+[SYSTEM] Mất 2 node vẫn đọc/ghi được: S1=DOWN S2=DOWN S3=v1 S4=v1 S5=v1
+[CLIENT] Không đủ quorum: cần 3, chỉ có 2
+
+=== 5. Kiểm tra cấu hình quorum ===
+NR=1, NW=5: hợp lệ
+NR=3, NW=3: hợp lệ
+Cấu hình quorum sai: cần NR+NW>5 và NW>2.5 (NR=2, NW=2)
+Cấu hình quorum sai: cần NR+NW>5 và NW>2.5 (NR=4, NW=2)
